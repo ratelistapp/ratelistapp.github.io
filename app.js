@@ -556,7 +556,23 @@ window.openSheet = (x) => {
     $("qScan").click();
   };
   bDel.onclick = () => {
-    if (confirm(nm(x) + " हटाएँ?")) { deleteDoc(doc(db, "items", x.id)); $("sheet").classList.remove("on"); }
+    if (!confirm(nm(x) + " हटाएँ?")) return;
+    $("sheet").classList.remove("on");
+    (async () => {
+      try {
+        let ids = x.id ? [x.id] : [];
+        if (!ids.length) {
+          const s = await getDocs(collection(db, "items"));
+          s.forEach((d) => { const v = d.data(); if (v.Item === x.Item && (v.vendor || "") === (x.vendor || "") && (v.size || "") === (x.size || "") && (v.shop || "") === (x.shop || "")) ids.push(d.id); });
+        }
+        if (!ids.length) throw new Error("id नहीं मिली");
+        const i0 = ITEMS.indexOf(x); if (i0 >= 0) { ITEMS.splice(i0, 1); try { render(); } catch (e) {} }
+        for (const id of ids) await deleteDoc(doc(db, "items", id));
+      } catch (e) {
+        alert("❌ " + (S.lang === "en" ? "Could not delete: " : "नहीं हटा: ") + (e.code || e.message || e));
+        location.reload();
+      }
+    })();
   };
 };
 
@@ -4624,6 +4640,15 @@ $("pSet").querySelectorAll("button").forEach((b) => {
   if (typeRow) typeRow.style.display = "none";
   heads.style.display = "none";
 
+  /* ऊपर के नाम में 🎤 की जगह वही माइक निशान */
+  const ttl = [...ov.querySelectorAll("*")].find((e) => !e.children.length && /^🎤/.test(e.textContent.trim()));
+  if (ttl) {
+    const t2 = ttl.textContent.replace(/^🎤\s*/, "");
+    ttl.textContent = "";
+    const sv0 = mic.querySelector("svg");
+    if (sv0) { const c = sv0.cloneNode(true); c.setAttribute("width", "20"); c.setAttribute("height", "20"); c.style.cssText = "vertical-align:-4px;margin-right:4px;color:#e85d04"; ttl.append(c); }
+    ttl.append(t2);
+  }
   /* ✍️  🎤  ⏭️ एक लाइन में */
   const mrow = E("div", "vl-mrow");
   const wB = E("button", "vl-side");
@@ -4738,10 +4763,10 @@ $("pSet").querySelectorAll("button").forEach((b) => {
   const steps = () => [
     { el: null, t: T("👋 Rate List में स्वागत है!", "👋 Welcome to Rate List!"), d: T("30 सेकंड में देखिए ऐप कैसे चलता है।", "See how the app works in 30 seconds.") },
     { el: $("shopSel"), t: T("🏪 आपकी दुकान", "🏪 Your shop"), d: T("यहाँ से दुकान चुनें, नाम बदलें या नई दुकान बनाएँ।", "Pick, rename or add a shop here.") },
-    { el: $("q") && $("q").parentElement, t: T("🔍 सामान खोजें", "🔍 Search"), d: T("नाम या होलसेलर लिखें, 🎤 से बोलकर खोजें, या 📷 से बारकोड स्कैन करें।", "Type a name or wholesaler, speak with 🎤, or scan a barcode with 📷.") },
+    { el: $("q") && $("q").parentElement, t: T("🔍 सामान खोजें", "🔍 Search"), d: T("नाम या होलसेलर लिखें, {mic} से बोलकर खोजें, या {scan} से बारकोड स्कैन करें।", "Type a name or wholesaler, speak with {mic}, or scan a barcode with {scan}.") },
     { el: document.querySelector("#list .card"), t: T("📋 सामान का कार्ड", "📋 Item card"), d: T("ख़रीद, बेच भाव और मुनाफ़ा दिखता है। कार्ड पर दबाकर भाव बदलें, 🔊 पर दबाकर भाव सुनें।", "Shows buy, sell price and margin. Tap a card to edit, tap 🔊 to hear the price.") },
     { el: $("waBtn") && $("waBtn").parentElement, t: T("📲 भेजें", "📲 Share"), d: T("लिस्ट WhatsApp पर भेजें या PDF बनाएँ।", "Send the list on WhatsApp or make a PDF.") },
-    { el: navB(/जोड़ें|Add/), t: T("➕ सामान जोड़ें", "➕ Add items"), d: T("एक-एक सामान जोड़ें, या 🎤 \"बोलकर लिस्ट\" से पूरी लिस्ट एक बार में बोलकर भरें।", "Add one item, or speak a whole list at once with 🎤 Voice list.") },
+    { el: navB(/जोड़ें|Add/), t: T("➕ सामान जोड़ें", "➕ Add items"), d: T("एक-एक सामान जोड़ें, या {mic} \"बोलकर लिस्ट\" से पूरी लिस्ट एक बार में बोलकर भरें।", "Add one item, or speak a whole list at once with {mic} Voice list.") },
     { el: navB(/सेटिंग|Settings/), t: T("⚙️ सेटिंग", "⚙️ Settings"), d: T("भाषा, रंग, बैकअप, PIN और वर्कर यहाँ हैं। ये टूर दोबारा भी यहीं से देख सकते हैं।", "Language, look, backup, PIN and workers. You can replay this tour here.") },
   ].filter((s, i) => i === 0 || vis(s.el));
 
@@ -4759,7 +4784,7 @@ $("pSet").querySelectorAll("button").forEach((b) => {
     const card = E("div", "", null, "position:fixed;left:14px;right:14px;max-width:420px;margin:auto;background:var(--card,#fff);color:var(--tx,#222);border-radius:18px;padding:16px;box-shadow:0 8px 30px #0006");
     const below = r && r.bottom < innerHeight * 0.55;
     if (!r) card.style.top = "30%"; else if (below) card.style.top = r.bottom + 16 + "px"; else card.style.bottom = innerHeight - r.top + 16 + "px";
-    card.append(E("div", "", s.t, "font-weight:900;font-size:1.15em"), E("div", "", s.d, "margin:6px 0 12px;line-height:1.45"));
+    card.append(E("div", "", s.t, "font-weight:900;font-size:1.15em"), (() => { const d = E("div", "", null, "margin:6px 0 12px;line-height:1.6"); const MIC = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#e85d04" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px"><rect x="9" y="2" width="6" height="12" rx="3" fill="#e85d04"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/><path d="M8 22h8"/></svg>'; const SCAN = '<svg width="18" height="18" viewBox="0 0 24 24" style="vertical-align:-4px;color:#e85d04"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="6" y="8" width="2" height="8" fill="currentColor"/><rect x="9" y="8" width="1" height="8" fill="currentColor"/><rect x="11" y="8" width="2" height="8" fill="currentColor"/><rect x="14" y="8" width="1" height="8" fill="currentColor"/><rect x="16" y="8" width="2" height="8" fill="currentColor"/></svg>'; d.innerHTML = s.d.replace(/[<>&]/g, "").split("{mic}").join(MIC).split("{scan}").join(SCAN); return d; })());
     const bar = E("div", "", null, "display:flex;align-items:center;gap:8px");
     const skip = E("button", "", i === 0 ? T("छोड़ें", "Skip") : T("बंद करें", "Close"), "border:0;background:none;color:inherit;opacity:.7;font:inherit;padding:8px 4px;width:auto;margin:0");
     skip.onclick = end;
@@ -4802,4 +4827,29 @@ $("pSet").querySelectorAll("button").forEach((b) => {
     if (VIDEO_URL) { const b2 = E("button", "btn btn2", "▶️ " + T("वीडियो देखें", "Watch video"), "margin-top:8px"); b2.onclick = () => open(VIDEO_URL, "_blank"); box.append(b2); }
     P.append(box);
   }
+})();
+
+/* ===== सुधार 44: सामान जोड़ते समय स्क्रीन बंद न हो (Wake Lock) ===== */
+(() => {
+  if (!("wakeLock" in navigator)) return;
+  let lock = null, busy = false;
+  const vis = (el) => el && el.offsetParent !== null;
+  const need = () => {
+    if (document.visibilityState !== "visible") return false;
+    if (vis($("pAdd"))) return true;
+    const vl = document.querySelector(".vl-list");
+    if (vl && vis(vl)) return true;
+    if (document.querySelector("#modal.on, #sheet.on")) return true;
+    return false;
+  };
+  const tick = async () => {
+    if (busy) return; busy = true;
+    try {
+      if (need()) { if (!lock) { lock = await navigator.wakeLock.request("screen"); lock.addEventListener("release", () => { lock = null; }); } }
+      else if (lock) { await lock.release(); lock = null; }
+    } catch (e) { lock = null; }
+    busy = false;
+  };
+  setInterval(tick, 1500);
+  document.addEventListener("visibilitychange", tick);
 })();
