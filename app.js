@@ -3,6 +3,99 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/fireba
 import { getAuth, RecaptchaVerifier, signInWithPhoneNumber, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, addDoc as _addDoc, updateDoc, deleteDoc, doc, onSnapshot as _onSnapshot, setDoc, getDocs as _getDocs, getDoc, query, where } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
+/* ===== सुधार 76: Chrome के सादे डिब्बे (alert / confirm / prompt) की जगह ऐप का सुंदर डिब्बा — सबके लिए ===== */
+(() => {
+  const st = document.createElement("style");
+  st.textContent = `
+.rl-dov{position:fixed;inset:0;z-index:100000;background:#0006;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;padding:20px;animation:rlfi .15s}
+@keyframes rlfi{from{opacity:0}}
+@keyframes rlpop{from{transform:scale(.9);opacity:0}}
+.rl-dlg{width:100%;max-width:320px;background:linear-gradient(180deg,var(--card,#fff) 70%,color-mix(in srgb,var(--acc,#f57c00) 8%,var(--card,#fff)));color:var(--tx,#1f2937);border-radius:26px;padding:22px 20px 18px;text-align:center;box-shadow:0 20px 40px #0004;animation:rlpop .18s}
+.rl-dlg .ic{width:72px;height:72px;border-radius:50%;margin:-58px auto 10px;display:flex;align-items:center;justify-content:center;border:5px solid var(--card,#fff);box-shadow:0 8px 18px #0003}
+.rl-dlg .ic svg{width:36px;height:36px}
+.rl-dlg h3{margin:4px 0 6px;font-size:1.2em;font-weight:900;white-space:pre-line}
+.rl-dlg p{margin:0 0 16px;opacity:.75;font-size:.95em;line-height:1.5;white-space:pre-line}
+.rl-dlg input{width:100%;box-sizing:border-box;border:2px solid color-mix(in srgb,var(--acc,#f57c00) 35%,#ddd);border-radius:14px;padding:12px;font:inherit;font-size:1.05em;margin:0 0 16px;background:color-mix(in srgb,var(--acc,#f57c00) 4%,var(--card,#fff));color:inherit;text-align:center}
+.rl-dlg .bt{display:flex;gap:10px}
+.rl-dlg .bt button{flex:1;border:0;border-radius:14px;padding:13px;font:inherit;font-weight:800;font-size:1em;margin:0;width:auto}
+.rl-dlg .g{background:linear-gradient(135deg,var(--acc,#f57c00),var(--acc2,#bf360c));color:#fff;box-shadow:0 6px 14px color-mix(in srgb,var(--acc,#f57c00) 40%,transparent)}
+.rl-dlg .w{background:#8882;color:inherit}
+.rl-dlg .r{background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff;box-shadow:0 6px 14px #ef444455}
+`;
+  document.head.append(st);
+  const S_ = (p) => '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' + p + "</svg>";
+  const ICON = {
+    bad: ["#f87171,#dc2626", S_('<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 17v.5"/>')],
+    lock: ["#f87171,#dc2626", S_('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')],
+    ok: ["#4ade80,#16a34a", S_('<path d="M5 12.5l4.5 4.5L19 7"/>')],
+    del: ["#fb923c,#ea580c", S_('<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V4h6v3"/>')],
+    ask: ["#60a5fa,#2563eb", S_('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17v.5"/>')],
+    edit: ["#a78bfa,#7c3aed", S_('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>')],
+    info: ["var(--acc,#f57c00),var(--acc2,#bf360c)", S_('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.5"/>')],
+  };
+  const pick = (m, kind) => {
+    if (kind === "prompt") return /PIN/i.test(m) ? "lock" : "edit";
+    if (kind === "confirm") return /हटा|delete|remove|मिटा|साफ़|logout|लॉगआउट/i.test(m) ? "del" : "ask";
+    if (/✔|✅|✔️|हो गया|सेव|जुड़|बन गया|saved|done|success/i.test(m)) return "ok";
+    if (/PIN/i.test(m)) return "lock";
+    if (/❌|ग़लत|गलत|नहीं|error|wrong|fail|invalid/i.test(m)) return "bad";
+    return "info";
+  };
+  const clean = (m) => String(m == null ? "" : m).replace(/^[\s✔️✅❌⚠️🗑️]+/u, "");
+  const T = (h, e) => (typeof S !== "undefined" && S.lang === "en" ? e : h);
+  const show = (kind, msg, def, done) => {
+    const m = clean(msg), ic = ICON[pick(String(msg), kind)];
+    const ov = document.createElement("div"); ov.className = "rl-dov";
+    const d = document.createElement("div"); d.className = "rl-dlg";
+    const lines = m.split(/\n+/), h = lines.shift(), rest = lines.join("\n");
+    d.innerHTML = '<div class="ic" style="background:linear-gradient(135deg,' + ic[0] + ')">' + ic[1] + "</div>";
+    const h3 = document.createElement("h3"); h3.textContent = h; d.append(h3);
+    if (rest) { const p = document.createElement("p"); p.textContent = rest; d.append(p); } else h3.style.marginBottom = "16px";
+    let inp; if (kind === "prompt") { inp = document.createElement("input"); inp.value = def == null ? "" : def; if (/PIN/i.test(m)) { inp.inputMode = "numeric"; inp.type = "password"; } d.append(inp); }
+    const bt = document.createElement("div"); bt.className = "bt";
+    const close = (v) => { ov.remove(); done && done(v); };
+    if (kind !== "alert") { const c = document.createElement("button"); c.className = "w"; c.textContent = T("रद्द", "Cancel"); c.onclick = () => close(kind === "prompt" ? null : false); bt.append(c); }
+    const ok = document.createElement("button");
+    const isDel = kind === "confirm" && pick(String(msg), "confirm") === "del";
+    ok.className = isDel ? "r" : "g";
+    ok.textContent = kind === "alert" ? T("ठीक है", "OK") : isDel ? T("हाँ, हटाएँ", "Yes, delete") : kind === "prompt" ? "✔ " + T("ठीक है", "OK") : T("हाँ", "Yes");
+    ok.onclick = () => close(kind === "prompt" ? inp.value : true);
+    bt.append(ok); d.append(bt); ov.append(d); document.body.append(ov);
+    if (inp) { setTimeout(() => inp.focus(), 50); inp.onkeydown = (e) => { if (e.key === "Enter") ok.click(); }; } else ok.focus();
+  };
+  /* आख़िरी बार किस चीज़ पर दबाया/बदला — ताकि "हाँ" के बाद वही काम दोबारा चल सके */
+  let last = null, chain = [], replaying = false;
+  ["click", "change"].forEach((ty) => document.addEventListener(ty, (e) => { if (e.isTrusted && !(e.target.closest && e.target.closest(".rl-dov"))) { last = { ty, t: e.target, v: e.target.value }; chain = []; } }, true));
+  const replay = (L) => {
+    if (!L || !L.t || !L.t.isConnected) return false;
+    last = L; replaying = true;
+    try { if (L.ty === "change") { if (L.v !== undefined) L.t.value = L.v; L.t.dispatchEvent(new Event("change", { bubbles: true })); } else L.t.click(); } finally { replaying = false; }
+    return true;
+  };
+  const hit = (k, m) => chain.find((c) => c.k === k && c.m === m);
+  const nC = window.confirm.bind(window), nP = window.prompt.bind(window);
+  let inEvt = false;
+  ["click", "change"].forEach((ty) => document.addEventListener(ty, (e) => { if (e.isTrusted) { inEvt = true; setTimeout(() => (inEvt = false), 0); } }, true));
+  const KEY = "rlPendAlert";
+  const alertBox = (m) => { try { sessionStorage.setItem(KEY, String(m)); } catch (e) {} show("alert", m, null, () => { try { sessionStorage.removeItem(KEY); } catch (e) {} }); };
+  window.alert = alertBox;
+  /* पेज दोबारा खुलने से पहले जो संदेश आया था, वो खोने न पाए */
+  try { const pm = sessionStorage.getItem(KEY); if (pm) setTimeout(() => alertBox(pm), 900); } catch (e) {}
+  window.confirm = (m) => {
+    if (hit("confirm", String(m))) return true;
+    if (!inEvt && !replaying) return nC(m);
+    const L = last; show("confirm", m, null, (v) => { if (v) { chain.push({ k: "confirm", m: String(m) }); replay(L); } });
+    return false;
+  };
+  window.prompt = (m, def) => {
+    const h = hit("prompt", String(m)); if (h) return h.v;
+    if (!inEvt && !replaying) return nP(m, def);
+    const L = last; show("prompt", m, def, (v) => { if (v !== null) { chain.push({ k: "prompt", m: String(m), v }); replay(L); } });
+    return null;
+  };
+})();
+
+
 const fbApp = initializeApp({
   apiKey: "AIzaSyCKehFeTicictV33BDMrdAy_f_o020ol38",
   authDomain: "ratelist-3daf3.firebaseapp.com",
@@ -6271,3 +6364,28 @@ body.lgn:has(#login.rl-simg){background:#fbf3e8!important}
 })();
 
 }
+
+/* ===== सुधार 77: PIN — "बदलें" और "हटाएँ" अलग-अलग साफ़ बटन ===== */
+(() => {
+  const T = (h, e) => (S.lang === "en" ? e : h);
+  const run = () => {
+    const b = [...document.querySelectorAll("#pSet button")].find((x) => /PIN बदलें|PIN लगाएँ|Change.*PIN|Set PIN|Remove PIN|PIN/.test(x.textContent) && /बदलें|लगाएँ|Change|Set/.test(x.textContent) && !x.dataset.rlpin);
+    if (!b) return;
+    b.dataset.rlpin = 1;
+    const del = E("button", "btn btn2", "", "color:#d32f2f;margin-top:8px");
+    const paint = () => {
+      b.textContent = S.pin ? "🔁 " + T("PIN बदलें", "Change PIN") : "🔒 " + T("PIN लगाएँ", "Set PIN");
+      del.textContent = "🗑️ " + T("PIN हटाएँ", "Remove PIN");
+      del.style.display = S.pin ? "" : "none";
+    };
+    del.onclick = () => {
+      if (!S.pin) return;
+      if (!confirm(T("PIN लॉक हटाएँ?\nफिर ऐप खोलते समय PIN नहीं पूछा जाएगा", "Remove PIN lock?"))) return;
+      S.pin = ""; saveS(); paint(); alert(T("✔️ PIN हटा दिया", "✔️ PIN removed"));
+    };
+    b.after(del); paint();
+    b.addEventListener("click", () => setTimeout(paint, 300));
+    setInterval(paint, 1500);
+  };
+  run(); setInterval(run, 1200);
+})();
