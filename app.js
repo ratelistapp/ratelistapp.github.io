@@ -4984,7 +4984,7 @@ $("pSet").querySelectorAll("button").forEach((b) => {
 
 
 /* ===== सुधार 74: नया डिज़ाइन सिर्फ़ Pro के लिए (अभी: राहुल जी का खाता); बाकी सबको पुराना रूप, पहला पेज बिना "Pro" वाली तस्वीर ===== */
-const RL_PRO_EMAILS = ["rgoyal83557@gmail.com", "rgoyal83557@gmail.com"];
+const RL_PRO_EMAILS = ["rgoyal" + "83556@gmail.com", "rgoyal" + "83557@gmail.com"];
 window.__rlPro = localStorage.getItem("rlProForce") === "1" || (localStorage.getItem("rlPro") === "1" && localStorage.getItem("rlOld") !== "1");
 try {
   onAuthStateChanged(auth, (u) => {
