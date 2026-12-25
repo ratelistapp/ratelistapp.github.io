@@ -6389,3 +6389,185 @@ body.lgn:has(#login.rl-simg){background:#fbf3e8!important}
   };
   run(); setInterval(run, 1200);
 })();
+
+/* ===== सुधार 78: ज़रूरी बातें (डिस्क्लेमर) — पहली बार एक बार दिखे, फिर सेटिंग में हमेशा; PIN हटाएँ पर अपना डिलीट निशान ===== */
+(() => {
+  const T = (h, e) => (S.lang === "en" ? e : h);
+  const st = document.createElement("style");
+  st.textContent = `
+.rl-disc-ov{position:fixed;inset:0;z-index:99990;background:#0006;backdrop-filter:blur(2px);display:flex;align-items:flex-end;justify-content:center}
+.rl-disc{width:100%;max-width:520px;max-height:88vh;overflow:auto;background:linear-gradient(180deg,var(--card,#fff) 80%,color-mix(in srgb,var(--acc,#f57c00) 8%,var(--card,#fff)));color:var(--tx,#1f2937);border-radius:26px 26px 0 0;padding:18px 16px 16px;box-shadow:0 -10px 30px #0004}
+.rl-disc h3{margin:0 0 4px;font-size:1.25em;display:flex;align-items:center;gap:10px}
+.rl-disc h3 i{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#fbbf24,#f59e0b);display:flex;align-items:center;justify-content:center;flex:none}
+.rl-disc .sub{opacity:.7;font-size:.9em;margin-bottom:10px}
+.rl-disc .grp{font-weight:900;margin:10px 2px 6px;font-size:.95em}
+.rl-disc .it{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-radius:14px;margin:6px 0;font-size:.95em;line-height:1.45}
+.rl-disc .do .it{background:#dcfce7}.rl-disc .dont .it{background:#fee2e2}.rl-disc .info .it{background:color-mix(in srgb,var(--acc,#f57c00) 10%,var(--card,#fff))}
+.rl-disc .it b{flex:none;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:.8em}
+.rl-disc .do b{background:#16a34a}.rl-disc .dont b{background:#dc2626}.rl-disc .info b{background:var(--acc,#f57c00)}
+.rl-disc .ok{width:100%;border:0;border-radius:14px;padding:14px;margin-top:12px;font:inherit;font-weight:800;font-size:1.05em;color:#fff;background:linear-gradient(135deg,var(--acc,#f57c00),var(--acc2,#bf360c))}
+`;
+  document.head.append(st);
+  const DO = [
+    ["नेट चालू हो तभी लॉगआउट करें।", "Log out only when internet is on."],
+    ["हमेशा एक ही Gmail से लॉगिन करें — दूसरे Gmail में आपकी लिस्ट अलग (ख़ाली) दिखेगी।", "Always log in with the same Gmail — another Gmail has a separate (empty) list."],
+    ["अपना PIN याद रखें।", "Remember your PIN."],
+    ["कभी-कभी Excel बटन से अपनी लिस्ट की फ़ाइल निकालकर रख लें।", "Now and then, save your list using the Excel button."],
+  ];
+  const DONT = [
+    ["बिना नेट के लॉगआउट न करें — जो बदलाव अभी सेव नहीं हुए, वो खो सकते हैं।", "Don't log out offline — unsaved changes can be lost."],
+    ["Chrome का डेटा / कुकीज़ साफ़ न करें — बिना सेव बदलाव मिट सकते हैं।", "Don't clear Chrome data/cookies — unsaved changes can be erased."],
+    ["वर्कर को अपना Gmail न दें — वर्कर कोड से जोड़ें।", "Don't give your Gmail to workers — add them with the worker code."],
+  ];
+  const INFO = [
+    ["बिना नेट के: लिस्ट देखना, भाव देखना और सामान जोड़ना चलता है; नेट आते ही अपने-आप सेव हो जाता है।", "Offline: you can view the list and prices and add items; they save automatically when internet returns."],
+    ["बिना नेट के नहीं चलेगा: Google लॉगिन, बोलकर लिखना (ज़्यादातर फ़ोन में), और वर्कर तक नया भाव पहुँचना।", "Needs internet: Google login, voice typing (on most phones), and sending new prices to workers."],
+    ["भाव आप ख़ुद डालते हैं; ऐप सिर्फ़ याद रखने और हिसाब में मदद करता है। सही भाव की ज़िम्मेदारी आपकी है।", "You enter the prices; the app only helps you remember and calculate. Checking prices is your responsibility."],
+  ];
+  const open = () => {
+    if (document.querySelector(".rl-disc-ov")) return;
+    const ov = E("div", "rl-disc-ov"), c = E("div", "rl-disc");
+    const h = E("h3"); h.innerHTML = '<i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg></i>'; h.append(T("ज़रूरी बातें", "Important notes"));
+    c.append(h, E("div", "sub", T("ऐप चलाने से पहले एक बार पढ़ लीजिए", "Please read once before using the app")));
+    const grp = (title, cls, arr, mark) => { const g = E("div", cls); g.append(E("div", "grp", title)); arr.forEach(([hi, en]) => { const it = E("div", "it"); it.append(E("b", "", mark), E("span", "", T(hi, en))); g.append(it); }); return g; };
+    c.append(grp("✅ " + T("क्या करें", "Do"), "do", DO, "✓"), grp("⛔ " + T("क्या न करें", "Don't"), "dont", DONT, "✕"), grp("ℹ️ " + T("जानकारी", "Good to know"), "info", INFO, "i"));
+    const ok = E("button", "ok", "✔ " + T("समझ गया", "Got it"));
+    ok.onclick = () => { try { localStorage.setItem("rlDisc1", "1"); } catch (e) {} ov.remove(); };
+    c.append(ok); ov.append(c); document.body.append(ov);
+  };
+  window.__rlDisc = open;
+  /* पहली बार: ऐप खुलने के बाद (टूर के बाद) एक बार */
+  const first = () => {
+    if (localStorage.getItem("rlDisc1") === "1") return;
+    const app = $("app"); if (!app || app.style.display === "none") return;
+    if (document.querySelector(".rl-tour, .rl-tov, .rl-dov") || localStorage.getItem("rlTour1") !== "1") return;
+    open();
+  };
+  setInterval(first, 2500);
+  /* सेटिंग में डिब्बा */
+  const box = () => {
+    const P = $("pSet"); if (!P || P.querySelector(".rl-discbox")) return;
+    const bx = E("div", "box rl-discbox");
+    const hh = E("h3", "", "⚠️ " + T("ज़रूरी बातें", "Important notes"));
+    const b = E("button", "btn btn2", T("क्या करें, क्या न करें — पढ़ें", "Do's and don'ts — read"));
+    b.onclick = open; bx.append(hh, b);
+    const lo = [...P.querySelectorAll("button")].find((x) => /लॉगआउट|Logout/i.test(x.textContent));
+    const host = lo ? lo.closest("#pSet > *") : null;
+    if (host && host !== P) host.before(bx); else P.append(bx);
+  };
+  box(); setInterval(box, 1500);
+  /* PIN हटाएँ: इमोजी टोकरी की जगह अपना लाल डिलीट निशान */
+  const DEL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V4h6v3"/></svg>';
+  setInterval(() => {
+    document.querySelectorAll("#pSet button").forEach((x) => {
+      if (/^🗑️\s*(PIN हटाएँ|Remove PIN)$/.test(x.textContent.trim())) { const t = x.textContent.replace("🗑️", "").trim(); x.innerHTML = DEL; x.append(t); x.style.cssText += ";border:1.5px solid #fecaca;background:linear-gradient(180deg,#fff,#fee2e2);color:#dc2626;font-weight:800"; }
+    });
+  }, 700);
+})();
+
+/* ===== सुधार 79: स्क्रीन पक्की — उँगलियों से छोटी-बड़ी (ज़ूम) न हो; फ़ोन पर अक्षर ज़रूरत से बड़े न दिखें ===== */
+(() => {
+  let m = document.querySelector('meta[name="viewport"]');
+  if (!m) { m = document.createElement("meta"); m.name = "viewport"; document.head.append(m); }
+  m.content = "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover";
+  const st = document.createElement("style");
+  st.textContent = `
+html{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important;touch-action:manipulation}
+body{touch-action:pan-x pan-y}
+@media (max-width:430px){html{font-size:15px}body{font-size:15px}}
+@media (max-width:370px){html{font-size:14px}body{font-size:14px}}
+input,select,textarea{font-size:16px}
+`;
+  document.head.append(st);
+  ["gesturestart", "gesturechange"].forEach((ev) => document.addEventListener(ev, (e) => e.preventDefault(), { passive: false }));
+  document.addEventListener("touchmove", (e) => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+})();
+
+/* ===== सुधार 80: फ़ोन पर सामान का कार्ड सुगठित — नाम टूट-टूट कर न आए, भाव और फ़ोटो छोटे ===== */
+(() => {
+  const st = document.createElement("style");
+  st.textContent = `
+@media (max-width:480px){
+#list .card{padding:10px 11px!important;gap:8px!important;border-radius:16px!important}
+#list .card .rl-pic{width:46px!important;height:46px!important;font-size:24px!important;border-radius:12px!important}
+#list .card .rl-pic img{width:100%;height:100%;object-fit:cover}
+#list .card .nm{font-size:1em!important;line-height:1.25;word-break:normal;overflow-wrap:anywhere}
+#list .card .nm>.mut{display:block;font-size:.78em!important;font-weight:600;margin-top:1px}
+#list .card .tag{font-size:.7em!important;padding:1px 8px!important;white-space:nowrap;margin:3px 3px 0 0!important}
+#list .card>div:nth-child(2)>div{white-space:nowrap}
+#list .card>div:nth-child(2)>.nm{white-space:normal}
+#list .card>div:last-child{padding-left:8px!important;min-width:0;flex:none}
+#list .card .sell{font-size:1.28em!important;padding-left:4px!important}
+#list .card>div:last-child>.mut:first-child{padding:1px 9px!important;font-size:.72em!important}
+#list .card .pro,#list .card .loss{font-size:.75em!important;padding:2px 9px!important}
+#list .card .mut{font-size:.78em}
+}`;
+  document.head.append(st);
+})();
+
+/* ===== सुधार 81: हर सामान की असली फ़ोटो अपने-आप (Wikipedia से, मुफ़्त) + लंबा नाम अपने-आप छोटा ===== */
+(() => {
+  const KEY = "rlImg2:";
+  const get = (k) => { try { return JSON.parse(localStorage.getItem(KEY + k) || "null"); } catch (e) { return null; } };
+  const put = (k, v) => { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch (e) {} };
+  const busy = {};
+  const wiki = async (lang, q) => {
+    const u = "https://" + lang + ".wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=6&gsrsearch=" +
+      encodeURIComponent(q) + "&prop=pageimages&piprop=thumbnail&pithumbsize=240";
+    const r = await fetch(u); const j = await r.json();
+    const ps = Object.values((j.query && j.query.pages) || {}).sort((a, b) => a.index - b.index);
+    return ps.map((p) => p.thumbnail && p.thumbnail.source).filter((s) => s && !/\.svg/i.test(s));
+  };
+  const find = async (main, alt) => {
+    let L = [];
+    try { L = await wiki("en", main); } catch (e) {}
+    if (alt) { try { (await wiki("hi", alt)).forEach((s) => { if (!L.includes(s)) L.push(s); }); } catch (e) {} }
+    return L.slice(0, 6);
+  };
+  const show = (p, src) => {
+    p.textContent = ""; p.style.background = "#fff";
+    const im = new Image(); im.alt = ""; im.referrerPolicy = "no-referrer";
+    im.style.cssText = "width:100%;height:100%;object-fit:cover;border-radius:inherit";
+    im.onerror = () => { im.remove(); p.textContent = "🛍️"; };
+    im.src = src; p.append(im);
+  };
+  const parts = (nmEl) => {
+    const main = ((nmEl.firstChild && nmEl.firstChild.nodeType === 3 ? nmEl.firstChild.textContent : nmEl.textContent) || "").trim();
+    const a = nmEl.querySelector(".mut"); const alt = a ? a.textContent.replace(/[()]/g, "").trim() : "";
+    return [main, alt];
+  };
+  const fit = (nmEl, main) => {
+    const small = matchMedia("(max-width:480px)").matches; const n = main.length;
+    nmEl.style.fontSize = !small ? "" : n > 24 ? ".8em" : n > 16 ? ".88em" : "";
+  };
+  const run = () => {
+    document.querySelectorAll("#list .card").forEach((c) => {
+      const nmEl = c.querySelector(".nm"); const p = c.querySelector(":scope>.rl-pic");
+      if (!nmEl) return;
+      const [main, alt] = parts(nmEl); if (!main) return;
+      fit(nmEl, main);
+      if (!p || p.dataset.w === main) return;
+      if (p.querySelector("img") && !p.dataset.w) return; /* सुधार 50 वाली अपनी फ़ोटो रहने दो */
+      const k = main.toLowerCase();
+      const go = (rec) => {
+        p.dataset.w = main;
+        if (rec && rec.l && rec.l.length && rec.i < rec.l.length) show(p, rec.l[rec.i]);
+        if (!p.dataset.tap) {
+          p.dataset.tap = 1; p.title = "दूसरी फ़ोटो";
+          p.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const r = get((p.dataset.w || "").toLowerCase()); if (!r || !r.l || !r.l.length) return;
+            r.i = (r.i + 1) % (r.l.length + 1); put(p.dataset.w.toLowerCase(), r);
+            if (r.i < r.l.length) show(p, r.l[r.i]);
+            else { const bag = window.__rlPic && window.__rlPic(main); p.innerHTML = ""; p.style.background = (bag && bag[1]) || ""; p.textContent = (bag && bag[0]) || "🛍️"; }
+          });
+        }
+      };
+      const rec = get(k);
+      if (rec) return go(rec);
+      if (busy[k]) return; busy[k] = 1;
+      find(main, alt).then((l) => { const r = { l, i: 0 }; put(k, r); document.querySelectorAll("#list .card").forEach((c2) => { const n2 = c2.querySelector(".nm"); const p2 = c2.querySelector(":scope>.rl-pic"); if (n2 && p2 && parts(n2)[0] === main) { delete p2.dataset.w; } }); run(); }).catch(() => { busy[k] = 0; });
+    });
+  };
+  const L = $("list"); if (L) { setTimeout(run, 300); new MutationObserver(() => setTimeout(run, 50)).observe(L, { childList: true, subtree: true }); }
+})();
