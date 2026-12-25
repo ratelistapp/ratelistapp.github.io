@@ -6507,22 +6507,29 @@ input,select,textarea{font-size:16px}
 
 /* ===== सुधार 81: हर सामान की असली फ़ोटो अपने-आप (Wikipedia से, मुफ़्त) + लंबा नाम अपने-आप छोटा ===== */
 (() => {
-  const KEY = "rlImg2:";
+  const KEY = "rlImg3:";
   const get = (k) => { try { return JSON.parse(localStorage.getItem(KEY + k) || "null"); } catch (e) { return null; } };
   const put = (k, v) => { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch (e) {} };
   const busy = {};
-  const wiki = async (lang, q) => {
-    const u = "https://" + lang + ".wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=6&gsrsearch=" +
-      encodeURIComponent(q) + "&prop=pageimages&piprop=thumbnail&pithumbsize=240";
+  /* कंपनी/ब्रांड वाले सामान पर फ़ोटो नहीं — वहाँ थैला ही रहेगा */
+  const BRAND = /bournvita|bru\b|maggi|nescaf|nestle|horlicks|complan|boost|parle|britannia|tata|dabur|patanjali|baidyanath|himalaya|colgate|pepsodent|close ?up|dant ?kanti|surf|ariel|tide|rin\b|nirma|wheel|vim\b|lux\b|lifebuoy|dettol|santoor|lizol|harpic|pears|dove|ponds|vaseline|fair|lakme|parachute|fortune|saffola|dhara|amul|mother ?dairy|everest|mdh|catch|aashirvaad|kissan|maaza|frooti|coca|pepsi|sprite|thums|lays|kurkure|haldiram|bikaji|cadbury|dairy milk|kitkat|good ?day|marie|oreo|bisleri|kinley|red ?label|taj ?mahal|brooke|wagh ?bakri|zandu|vicks|iodex|moov|hajmola|pudin ?hara|eno\b|godrej|cinthol|medimix|vivel|hamam|boroplus|navratna|clinic|sunsilk|pantene|chik\b|meera|garnier|nivea|gillette|odomos|good ?knight|all ?out|mortein|hit\b|exo\b|pril\b|odonil|\bjar\b|bottle|packet|pouch|sachet|\bpack\b|\b\d+ ?(g|gm|kg|ml|l|ltr)\b/i;
+  /* इंसान, फ़िल्म, जगह, कंपनी, बर्तन की फ़ोटो कभी नहीं */
+  const BAD = /actor|actress|singer|politician|cricketer|player|footballer|wrestler|athlete|writer|author|poet|director|producer|musician|rapper|model|businessman|businesswoman|entrepreneur|journalist|person|people|born|\(\d{4}|\d{4}[–-]|film|movie|series|album|song|band\b|company|brand|manufacturer|corporation|newspaper|magazine|village|town|city|district|state|river|mountain|temple|school|university|railway|station|deity|god|goddess|king|queen|emperor|dynasty|character|novel|game|software|ship|vessel|container|pottery|vase|jar\b|pot\b|family name|surname|given name|disambiguation/i;
+  /* सिर्फ़ ये चीज़ें हों तभी फ़ोटो: पौधा, जड़ी, मसाला, अनाज, फल वगैरह */
+  const GOOD = /plant|species|tree|herb|shrub|spice|seed|fruit|flower|root|rhizome|bark|leaf|leaves|resin|gum\b|grain|cereal|legume|pulse|bean|lentil|nut\b|nuts|vegetable|tuber|bulb|mineral|salt|crystal|wax|oil|ghee|butter|flour|sugar|jaggery|honey|food|dish|condiment|powder|ingredient|ayurved|medicin|incense|camphor|genus|cultivar|fungus|mushroom|seaweed|alga|grass|vine|climber|creeper|perennial|annual|cactus|succulent|edible/i;
+  const wiki = async (q) => {
+    const u = "https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=8&gsrsearch=" +
+      encodeURIComponent(q) + "&prop=pageimages|description&piprop=thumbnail&pithumbsize=240";
     const r = await fetch(u); const j = await r.json();
     const ps = Object.values((j.query && j.query.pages) || {}).sort((a, b) => a.index - b.index);
-    return ps.map((p) => p.thumbnail && p.thumbnail.source).filter((s) => s && !/\.svg/i.test(s));
+    return ps.filter((p) => { const d = (p.description || "") + " " + p.title; return p.thumbnail && !/\.svg/i.test(p.thumbnail.source) && !BAD.test(d) && GOOD.test(p.description || ""); })
+      .map((p) => p.thumbnail.source);
   };
   const find = async (main, alt) => {
+    if (BRAND.test(main) || BRAND.test(alt || "")) return [];
     let L = [];
-    try { L = await wiki("en", main); } catch (e) {}
-    if (alt) { try { (await wiki("hi", alt)).forEach((s) => { if (!L.includes(s)) L.push(s); }); } catch (e) {} }
-    return L.slice(0, 6);
+    try { L = await wiki(main); } catch (e) {}
+    return L.slice(0, 5);
   };
   const show = (p, src) => {
     p.textContent = ""; p.style.background = "#fff";
