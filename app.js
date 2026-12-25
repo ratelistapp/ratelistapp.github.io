@@ -6743,3 +6743,10 @@ html,body{overflow-x:hidden;max-width:100vw}
   };
   place(); setInterval(place, 1200);
 })();
+
+/* ===== सुधार 87: "महत्वपूर्ण निर्देश" पट्टी टैबलेट पर ज़रूरत से बड़ी न हो ===== */
+(() => {
+  const st = document.createElement("style");
+  st.textContent = `#pSet .box.rl-discbox.rl-dbimg>img{max-width:500px!important;width:100%!important;margin:0 auto!important}`;
+  document.head.append(st);
+})();
