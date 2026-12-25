@@ -6718,3 +6718,28 @@ html,body{overflow-x:hidden;max-width:100vw}
     bx.append(im);
   }, 800);
 })();
+
+/* ===== सुधार 85: सेटिंग वाली "महत्वपूर्ण निर्देश" फ़ोटो-पट्टी हमेशा दिखे (खुलने-बंद होने वाले डिब्बे में छिप रही थी) ===== */
+(() => {
+  const st = document.createElement("style");
+  st.textContent = `
+#pSet .box.rl-discbox.rl-dbimg,#pSet .box.acc.rl-discbox.rl-dbimg{padding:0!important;overflow:visible!important;display:block!important}
+#pSet .box.rl-discbox.rl-dbimg>img,#pSet .box.acc.rl-discbox.rl-dbimg:not(.open)>img{display:block!important}
+#pSet .box.rl-discbox.rl-dbimg>:not(img){display:none!important}
+`;
+  document.head.append(st);
+})();
+
+/* ===== सुधार 86: "महत्वपूर्ण निर्देश" पट्टी — डिज़ाइन वाले डिब्बे और "Key features / Pro" के बीच (नमूने जैसी जगह) ===== */
+(() => {
+  const place = () => {
+    const P = $("pSet"); if (!P) return;
+    const bx = P.querySelector(".rl-discbox"); if (!bx) return;
+    const kf = [...P.querySelectorAll("*")].find((e) => e.children.length < 6 && /मुख्य विशेषताएँ \/ Pro|Key features \/ Pro/.test(e.textContent) && !e.contains(bx));
+    if (!kf) return;
+    let host = kf; while (host.parentElement && host.parentElement !== P && !host.parentElement.contains(bx)) host = host.parentElement;
+    if (host.parentElement !== bx.parentElement) { if (host.parentElement !== P) return; }
+    if (host.previousElementSibling !== bx) host.before(bx);
+  };
+  place(); setInterval(place, 1200);
+})();
